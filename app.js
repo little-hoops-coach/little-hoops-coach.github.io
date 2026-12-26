@@ -431,13 +431,26 @@ document.addEventListener('input',e=>{const el=e.target,i=el.dataset?.i;if(!i)re
  else if(a==='t'){put('team',t=>t[b]=v);setTeam(S.team)}
  else if(a==='g')put('team',t=>{const g=t.games.find(x=>x.id===b);if(g)g[c]=v})});
 // Dates change what's on the page, so redraw once the coach is done with the field.
-document.addEventListener('change',e=>{const i=e.target.dataset?.i||'';if(/^t:(pstart|ptime|team)$/.test(i)||/^g:.*:date$/.test(i)){loadTeam();save('team');aim();render()}});
+document.addEventListener('change',e=>{const i=e.target.dataset?.i||'';if(/^t:(pstart|ptime|team)$/.test(i)||/^g:.*:date$/.test(i)){loadTeam();save('team');aim();soft=1;try{render()}finally{soft=0}}});
+// In-place redraw: the box or button being tapped has to survive, or the keyboard closes and the tap is lost.
+let soft=0;
+function redraw(el,html){if(!soft){el.innerHTML=html;return}const n=el.cloneNode(false);n.innerHTML=html;morph(el,n)}
+function morph(a,b){
+ const x=[...a.childNodes],y=[...b.childNodes];
+ y.forEach((n,i)=>{const o=x[i];if(!o)a.append(n);
+  else if(o.nodeType!==n.nodeType||o.nodeName!==n.nodeName||o.id!==n.id||o.dataset?.i!==n.dataset?.i||o.dataset?.a!==n.dataset?.a)o.replaceWith(n);
+  else if(o.nodeType!==1){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue}
+  else{for(const t of[...o.attributes])if(!n.hasAttribute(t.name))o.removeAttribute(t.name);
+   for(const t of n.attributes)if(o.getAttribute(t.name)!==t.value)o.setAttribute(t.name,t.value);
+   if(/^(INPUT|SELECT|TEXTAREA)$/.test(o.nodeName)){if(o!==document.activeElement&&o.value!==n.value)o.value=n.value;if(o.nodeName!=='SELECT')return}
+   morph(o,n)}});
+ x.slice(y.length).forEach(o=>o.remove())}
 
 function render(){
  const app=$('#app'),nav=$('#nav');
- if(!T.done){nav.hidden=true;app.innerHTML=ui.tab==='setup'?setup():hello();if(dv&&dlg.open)show(dv);return}
+ if(!T.done){nav.hidden=true;redraw(app,ui.tab==='setup'?setup():hello());if(dv&&dlg.open)show(dv);return}
  aim();ui.lk||=T.kids.length||8;if(!ui.lb&&!ui.lbset){ui.lb=T.balls;ui.lbset=1}
- app.innerHTML=({practice,game,drills,fix:fixit,team}[ui.tab]||practice)();nav.hidden=false;
+ redraw(app,({practice,game,drills,fix:fixit,team}[ui.tab]||practice)());nav.hidden=false;
  nav.innerHTML=[['practice','Practice'],['game','Game'],['drills','Drills'],['fix','Fix it'],['team','Team']].map(([v,t])=>`<button data-a="tab" data-v="${v}" ${ui.tab===v?'aria-current="page"':''}>${t}</button>`).join('');
  const pr=$('.pills [aria-pressed=true]');if(pr)pr.parentNode.scrollLeft=pr.offsetLeft-pr.parentNode.offsetLeft-60;
  if(dv&&dlg.open)show(dv);
